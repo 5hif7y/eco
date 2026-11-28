@@ -40,3 +40,10 @@ for long-running commands. See the [Eco guide](odin/README.md) for CLI options, 
 [adapters for third-party agents and tools](odin/README.md#adapters-for-agents-and-tools).
 
 For screenshots, input, or live JPEG preview, see [desktop control](odin/README.md#desktop-control).
+
+## License
+
+Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
+The build fetches pinned third-party sources that keep their own licenses:
+[KCP](https://github.com/skywind3000/kcp) (MIT) and
+[odin-blake3](https://github.com/mirai-engine/odin-blake3) (Apache-2.0).
