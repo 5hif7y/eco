@@ -670,6 +670,8 @@ serve :: proc(endpoint: net.Endpoint, own: ^ecdh.Private_Key, clients: string,
     server.pairing = new(Pairing)
     if server.pairing == nil { return error_exit("out of memory") }
     server.pairing.name_len = clean_label(transmute([]byte)machine_name(), server.pairing.name[:], "server")
+    // Pairing stays closed until the operator opens an invitation next to CLIENTS.
+    server.pairing.invites.path = pair_invites_path(clients)
     defer reset_pairing(server.pairing)
     when ODIN_OS == .Linux {
         if !start_pair_console(server.pairing) { return error_exit("cannot read pairing answers from the console") }

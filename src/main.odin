@@ -17,7 +17,9 @@ USAGE :: `usage: eco COMMAND
   keygen KEY                         create a 0600 X25519 key and print its public key
   serve UDP KEY CLIENTS ROOT [read|write|run|tunnel] [ISSUER_PUBLIC_KEY]
                                      CLIENTS is the trust store of client keys; approved pairings add to it
-  pair UDP [NAME]                    pair with a server using ECO_KEY; its operator approves
+  invite CLIENTS LABEL [TTL_SECONDS] open a one-use pairing invitation (default 1 day, at most 7)
+                                     and print its secret for ECO_INVITE; stored in CLIENTS.invites
+  pair UDP [NAME]                    pair with a server using ECO_KEY and ECO_INVITE; its operator approves
   trust add STORE PUBLIC_KEY [LABEL [TTL_SECONDS]] | revoke STORE PUBLIC_KEY | list STORE
   issuer-keygen KEY
   grant ISSUER_KEY SERVER_KEY CLIENT_KEY RWXT TTL_SECONDS PATH
@@ -516,6 +518,8 @@ main :: proc() {
         os.exit(pair_client(args[1], args[2] if len(args) == 3 else machine_name()))
     case "trust":
         os.exit(trust_cli(args[1:]))
+    case "invite":
+        os.exit(invite_cli(args[1:]))
     case:
         os.exit(command_cli(args))
     }
