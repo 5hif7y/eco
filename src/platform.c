@@ -724,3 +724,17 @@ int eco_posix_shell(char *buffer, int capacity) {
     memcpy(buffer, shell, sizeof shell);
     return (int)sizeof shell - 1;
 }
+
+/* E11: the identity seed may come from a pipe the parent left to this process (ECO_KEY=fd:N),
+   so it never has to exist as a file. Only a pipe or socket is accepted, and it is closed on exec. */
+int eco_inherited_secret(const char *text) {
+    char *end = NULL;
+    errno = 0;
+    long value = strtol(text, &end, 10);
+    if (!text[0] || *end || errno || value < 3 || value > 1 << 20) return -1;
+    int fd = (int)value;
+    struct stat st;
+    if (fstat(fd, &st) < 0 || !(S_ISFIFO(st.st_mode) || S_ISSOCK(st.st_mode))) return -1;
+    if (fcntl(fd, F_SETFD, FD_CLOEXEC) < 0) return -1;
+    return fd;
+}

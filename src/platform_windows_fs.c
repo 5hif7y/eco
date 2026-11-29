@@ -3,6 +3,7 @@
 #include <winternl.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 
 #ifndef OBJ_DONT_REPARSE
 #define OBJ_DONT_REPARSE 0x00001000L
@@ -397,4 +398,16 @@ wchar_t *eco_working_directory(HANDLE handle) {
             memmove(path, ordinary, (used - prefix_length + 1) * sizeof(*path));
     }
     return path;
+}
+
+/* E11: the identity seed may come from a pipe the parent left to this process (ECO_KEY=fd:N),
+   so it never has to exist as a file. Only a pipe is accepted, and it stops being inheritable. */
+int eco_inherited_secret(const char *text) {
+    char *end = NULL;
+    unsigned long long value = _strtoui64(text, &end, 10);
+    if (!text[0] || !end || *end || value == 0 || value > (unsigned long long)UINTPTR_MAX) return -1;
+    HANDLE handle = (HANDLE)(uintptr_t)value;
+    if (GetFileType(handle) != FILE_TYPE_PIPE) return -1;
+    SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0);
+    return eco_file_handle(handle);
 }

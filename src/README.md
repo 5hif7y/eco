@@ -60,6 +60,14 @@ restart. An approval removes the invitation and a denial revokes it, so each ope
 `CLIENTS` records the operator's label, not the name the client sends. `eco trust list` and
 `eco trust revoke` work on `CLIENTS.invites` as on any trust store; the file holds secrets.
 
+A program that keeps the key wrapped (in a TPM, for example) can hand it over without a file:
+it writes the 32-byte seed into a pipe, closes its end, and passes the other end to eco as
+`fd:N` in place of the key path (`ECO_KEY=fd:N`, or the key argument of `serve` and `client`).
+N is the descriptor number on Unix and the inheritable handle value on Windows. eco accepts only a
+pipe or socket, reads exactly 32 bytes, stops the descriptor from being inherited and closes it,
+so the processes `serve` starts never see it. Within one process the seed is kept in memory for
+later loads; a separate process, such as a client that eco starts on its own, needs its own pipe.
+
 Both screens show the same verification code, for example `0346-9283`. Pairing runs a
 `Noise_XX` handshake in which the client first commits to its static key and a fresh nonce, and
 opens the commitment only after the server has sent its own nonce; the server rejects a client

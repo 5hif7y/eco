@@ -47,6 +47,8 @@ USAGE :: `usage: eco COMMAND
 Client environment: ECO_SOCKET, ECO_ADDR, ECO_KEY, ECO_HOME and, unless pair
 stored the server for ECO_ADDR in the ECO_HOME/servers trust store, ECO_PEER.
 Paths sent to the server are relative to ROOT. Peer keys are 64 hex characters.
+A key file argument or ECO_KEY may be fd:N, an inherited pipe that holds only the 32-byte seed,
+so a key kept wrapped elsewhere never has to be written out; it is read once and closed.
 `
 
 error_exit :: proc(message: string, detail: any = nil) -> int {
