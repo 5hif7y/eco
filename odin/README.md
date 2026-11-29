@@ -249,7 +249,11 @@ respect the grant expiry. The job namespace binds to the client identity and gra
 - Transport records have a 512-packet replay window and fit within a 1,200-byte UDP payload. A
   challenge-response verifies a new return path before changing the session endpoint.
 - Each active stream uses KCP for selective retransmission and flow control. Congestion windows
-  are per stream. A shared byte budget paces large UDP file records across streams. Set
+  are per stream. Streams start the way TCP does on long links (`odin/kcp_tune.c`): a first
+  retransmission timeout of 1 s (RFC 6298) instead of KCP's 200 ms, which on a round trip above
+  200 ms "lost" the first segment and dropped the slow-start threshold to 2; an initial window of
+  16 segments and threshold of 128; KCP's normal mode, whose timeout leaves room for jitter; and
+  send and receive windows of 256 segments. KCP's congestion control stays on. A shared byte budget paces large UDP file records across streams. Set
   `ECO_BULK_MBPS` on each sending daemon to match the available rate in megabits per second.
   The default budget is 10,000 Mbps. Control and acknowledgment records can pass queued file data.
 - Clients open a fresh session for new calls before the 15-minute limit on opening streams.

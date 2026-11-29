@@ -5,6 +5,7 @@ import "core:c"
 import "core:crypto"
 import "core:crypto/ecdh"
 import "core:crypto/noise"
+import "core:fmt"
 import "core:net"
 import "core:time"
 
@@ -60,6 +61,7 @@ foreign platform {
     eco_ring_close :: proc() ---
 
     ikcp_create :: proc(conv: u32, user: rawptr) -> rawptr ---
+    eco_kcp_start :: proc(kcp: rawptr, cwnd, ssthresh: c.uint, rto_ms: c.int) ---
     ikcp_release :: proc(kcp: rawptr) ---
     ikcp_setoutput :: proc(kcp: rawptr, callback: proc "c" (rawptr, c.int, rawptr, rawptr) -> c.int) ---
     ikcp_recv :: proc(kcp, data: rawptr, size: c.int) -> c.int ---
@@ -83,6 +85,13 @@ HELLO_MAX :: HELLO_MIN+CAP_MAX
 MAX_PACKET :: 1200
 KCP_MTU :: MAX_PACKET - HEADER_SIZE - noise.TAG_SIZE
 KCP_OVERHEAD :: 24
+// E12, long links (odin/kcp_tune.c). A window of 256 segments is about 300 KB: enough for
+// ~1 MB/s at a 300 ms round trip once KCP's congestion window opens.
+KCP_SEND_WINDOW :: 256
+KCP_RECEIVE_WINDOW :: 256
+KCP_INITIAL_CWND :: 16
+KCP_INITIAL_SSTHRESH :: 128
+KCP_INITIAL_RTO_MS :: 1000
 MESSAGE_MAX :: KCP_MTU - KCP_OVERHEAD
 COMMAND_SPEC_MAX :: 128*1024
 COMMAND_SIZE_ERROR :: "command arguments and working directory exceed 128 KiB"
@@ -423,8 +432,11 @@ new_stream :: proc(link: ^Link, id: u32) -> ^Stream {
             return nil
         }
         ikcp_setoutput(stream.kcp, kcp_output)
-        _ = ikcp_nodelay(stream.kcp, 1, 10, 2, 0)
-        _ = ikcp_wndsize(stream.kcp, 64, 128)
+        // nodelay 0: with 1, KCP's retransmission timeout is only the mean round trip plus 10 ms,
+        // so ordinary jitter looked like loss and each spurious timeout reset the window to one.
+        _ = ikcp_nodelay(stream.kcp, 0, 10, 2, 0)
+        _ = ikcp_wndsize(stream.kcp, KCP_SEND_WINDOW, KCP_RECEIVE_WINDOW)
+        eco_kcp_start(stream.kcp, KCP_INITIAL_CWND, KCP_INITIAL_SSTHRESH, KCP_INITIAL_RTO_MS)
         ikcp_update(stream.kcp, tick_ms())
         link.high_stream = max(link.high_stream, id)
         link.history[id % STREAM_HISTORY] = id
