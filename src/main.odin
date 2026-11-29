@@ -292,7 +292,8 @@ perform_upload :: proc(fd: c.int, input: ^os.File) -> bool {
     buffer: [MESSAGE_MAX-1]byte
     for {
         n, err := os.read(input, buffer[:])
-        if err != nil && err != .EOF { return false }
+        // On Windows a pipe whose writer closed ends with ERROR_BROKEN_PIPE rather than EOF.
+        if err != nil && err != .EOF && err != .Broken_Pipe { return false }
         if n == 0 { break }
         blake3.update(&hasher, buffer[:n])
         if !send_local(fd, .Upload, buffer[:n]) { return false }
