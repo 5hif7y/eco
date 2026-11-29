@@ -6,7 +6,8 @@ import "core:time"
 
 PACER_BURST :: 64*1024
 PACER_SLOTS :: 32
-BULK_QUEUE :: 48
+// Segments a bulk stream may have waiting for acknowledgement: KCP's send window (E12).
+BULK_QUEUE :: KCP_SEND_WINDOW
 
 Queued_Packet :: struct {
     length: int,

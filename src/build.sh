@@ -34,6 +34,7 @@ dependency kcp https://github.com/skywind3000/kcp.git b1a7a2101dcbb96017681a500d
 if [ "${1:-}" = deps ]; then exit 0; fi
 
 "${CC:-cc}" -O3 -c .eco-deps/kcp/ikcp.c -o .eco-deps/ikcp.o
+"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -O2 -c src/kcp_tune.c -o .eco-deps/kcp_tune.o
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Wno-deprecated-declarations -O2 -c src/platform.c -o .eco-deps/platform.o
 linux_flags=
 link_flags=
@@ -46,7 +47,7 @@ if [ "$(uname -s)" = Linux ]; then
 fi
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -O2 $linux_flags -c src/platform_linux.c -o .eco-deps/platform_linux.o
 rm -f .eco-deps/libeco_platform.a
-ar rcs .eco-deps/libeco_platform.a .eco-deps/ikcp.o .eco-deps/platform.o .eco-deps/platform_linux.o
+ar rcs .eco-deps/libeco_platform.a .eco-deps/ikcp.o .eco-deps/kcp_tune.o .eco-deps/platform.o .eco-deps/platform_linux.o
 
 lock_flags="-collection:deps=$PWD/.eco-deps"
 if [ "${1:-}" = test ]; then
