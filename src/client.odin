@@ -18,6 +18,7 @@ foreign platform {
     eco_check_private_dir :: proc(name: cstring) -> c.int ---
     eco_prepare_socket :: proc(name: cstring) -> c.int ---
     eco_safe_private_file :: proc(name: cstring) -> c.int ---
+    eco_inherited_secret :: proc(text: cstring) -> c.int ---
     eco_start_daemon :: proc(args: [^]cstring) -> c.int ---
 }
 

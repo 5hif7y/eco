@@ -39,7 +39,34 @@ decode_key :: proc(text: string, buffer: []byte) -> bool {
     return ok && len(bytes) == len(buffer)
 }
 
+// E11: ECO_KEY (or a key argument) may be fd:N, a pipe inherited from the parent that holds the
+// 32-byte seed and nothing more. It is read once and closed; later loads in this process reuse it.
+KEY_DESCRIPTOR_PREFIX :: "fd:"
+inherited_seed: [32]byte
+inherited_seed_loaded: bool
+
+read_inherited_seed :: proc(text: string) -> bool {
+    if inherited_seed_loaded { return true }
+    name := strings.clone_to_cstring(text, context.temp_allocator)
+    fd := eco_inherited_secret(name)
+    if fd < 0 { return false }
+    defer _ = eco_close(fd)
+    extra: [1]byte
+    // Exactly the seed: anything after it means the pipe is not what it should be.
+    if !read_fully(fd, inherited_seed[:]) || eco_read(fd, raw_data(extra[:]), 1) > 0 {
+        crypto.zero_explicit(&inherited_seed, len(inherited_seed))
+        return false
+    }
+    inherited_seed_loaded = true
+    return true
+}
+
 read_private_seed :: proc(path: string, bytes: []byte) -> bool {
+    if strings.has_prefix(path, KEY_DESCRIPTOR_PREFIX) {
+        if len(bytes) != len(inherited_seed) || !read_inherited_seed(path[len(KEY_DESCRIPTOR_PREFIX):]) { return false }
+        copy(bytes, inherited_seed[:])
+        return true
+    }
     name := strings.clone_to_cstring(path, context.temp_allocator)
     fd := eco_safe_private_file(name)
     if fd < 0 { return false }
