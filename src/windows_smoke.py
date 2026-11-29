@@ -132,7 +132,35 @@ def stop_test_daemon(name):
             kernel.CloseHandle(process)
 
 
-def check_tunnels(background, base, env):
+def tunnel_refused(kind, local, payload):
+    # The relay accepts locally and the server refuses the target, so no echo ever comes back.
+    deadline = time.monotonic() + 4
+    while True:
+        with socket.socket(socket.AF_INET, kind) as probe:
+            probe.settimeout(1)
+            address = ("127.0.0.1", local)
+            try:
+                if kind == socket.SOCK_DGRAM:
+                    probe.sendto(payload, address)
+                    probe.recvfrom(1024)
+                    return False
+                probe.connect(address)
+                try:
+                    probe.sendall(payload)
+                    probe.shutdown(socket.SHUT_WR)
+                    return b"".join(iter(lambda: probe.recv(1024), b"")) == b""
+                except (ConnectionAbortedError, ConnectionResetError):
+                    return True  # The relay drops the connection the server refused.
+            except TimeoutError:
+                return True
+            except (ConnectionRefusedError, ConnectionResetError):
+                # Not listening yet, or a datagram sent before the relay listened.
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.02)
+
+
+def check_tunnels(background, base, env, expose):
     for kind in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
         with socket.socket(socket.AF_INET, kind) as service, ThreadPoolExecutor(max_workers=1) as pool:
             service.bind(("127.0.0.1", 0))
@@ -162,9 +190,13 @@ def check_tunnels(background, base, env):
                 local = reserve.getsockname()[1]
             target = service.getsockname()[1]
             command = "forward" if kind == socket.SOCK_STREAM else "forward-udp"
+            protocol = "tcp" if kind == socket.SOCK_STREAM else "udp"
             with background(command, f"127.0.0.1:{local}", f"127.0.0.1:{target}",
                             directory=base, env=env) as relay:
                 payload = b"eco tunnel test" * 10
+                # Tunneling is closed until the operator exposes this target to this peer.
+                assert tunnel_refused(kind, local, payload), f"{protocol} target reachable unexposed"
+                expose(protocol, f"127.0.0.1:{target}")
                 deadline = time.monotonic() + 4
                 while True:
                     assert relay.poll() is None
@@ -188,6 +220,8 @@ def check_tunnels(background, base, env):
                                 raise
                             time.sleep(0.02)
                 expected.result(timeout=2)
+                expose(protocol, f"127.0.0.1:{target}", revoke=True)
+                assert tunnel_refused(kind, local, payload), f"{protocol} target reachable after revocation"
 
 
 def check_breakaway(run, base, env):
@@ -427,7 +461,9 @@ def main():
                     assert all(item.stdout.startswith(b"pong") for item in
                                pool.map(lambda _: run("ping", env=env), range(8)))
                 check_pty(pipe)
-                check_tunnels(background, base, env)
+                def expose(protocol, target, revoke=False):
+                    run("expose", *(("revoke",) if revoke else ()), clients, "smoke", protocol, target)
+                check_tunnels(background, base, env, expose)
                 check_breakaway(run, base, env)
 
                 job = run("start", "--", sys.executable, "-c",
