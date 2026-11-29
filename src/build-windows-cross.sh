@@ -17,7 +17,7 @@ done
     "$target/platform_windows_io.obj" "$target/platform_windows_fs.obj" \
     "$target/platform_windows_process.obj" "$target/ikcp.obj" "$target/kcp_tune.obj"
 cp "$target/eco_platform.lib" .eco-deps/eco_platform.lib
-"${ODIN:-odin}" build odin -target:windows_amd64 -build-mode:obj -out:"$target/eco.obj" \
+"${ODIN:-odin}" build src -target:windows_amd64 -build-mode:obj -out:"$target/eco.obj" \
     "-collection:deps=$PWD/.eco-deps" -o:speed
 # Arguments must arrive as UTF-16 and reach os.args as UTF-8: an Odin whose Windows entry point is
 # `main` gets them in the ANSI code page, which mangles every non-ASCII path.

@@ -55,6 +55,6 @@ ar rcs .eco-deps/libeco_platform.a .eco-deps/ikcp.o .eco-deps/kcp_tune.o .eco-de
 lock_flags="-collection:deps=$PWD/.eco-deps"
 if [ "${1:-}" = test ]; then
     shift
-    exec "${ODIN:-odin}" test odin "$lock_flags" ${link_flags:+"$link_flags"} "$@"
+    exec "${ODIN:-odin}" test src "$lock_flags" ${link_flags:+"$link_flags"} "$@"
 fi
-exec "${ODIN:-odin}" build odin "$lock_flags" ${link_flags:+"$link_flags"} -o:speed -out:bin/eco "$@"
+exec "${ODIN:-odin}" build src "$lock_flags" ${link_flags:+"$link_flags"} -o:speed -out:bin/eco "$@"
