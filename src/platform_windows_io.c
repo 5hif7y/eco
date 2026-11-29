@@ -739,8 +739,11 @@ int eco_bulk_socket(int fd) {
     EcoDescriptor *entry = eco_descriptor(fd);
     if (!entry || entry->type != EC_SOCKET) return -1;
     if (entry->wait) { UnregisterWaitEx(entry->wait, INVALID_HANDLE_VALUE); entry->wait = NULL; }
+    // An accepted socket inherits the listener's WSAEventSelect, and ioctlsocket refuses blocking
+    // mode with WSAEINVAL while any selection is active, so cancel it even if this descriptor
+    // never created an event of its own: a handshake that completes without a poll leaves it so.
+    if (WSAEventSelect(entry->socket, NULL, 0) == SOCKET_ERROR) return -1;
     if (entry->event) {
-        if (WSAEventSelect(entry->socket, NULL, 0) == SOCKET_ERROR) return -1;
         WSACloseEvent(entry->event);
         entry->event = NULL;
     }

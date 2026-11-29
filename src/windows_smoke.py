@@ -351,6 +351,11 @@ def main():
                 run("put", source, "payload-é", env=bulk)  # Exercise atomic replacement.
                 run("get", "payload-é", copied, env=bulk)
                 assert copied.read_bytes() == data
+                # A handshake that completes without a poll left the accepted socket with the
+                # listener's event selection, and blocking mode then failed for about half of the
+                # transfers; repeating them makes such a race show up.
+                for _ in range(20):
+                    run("put", source, "payload-é", env=bulk)
 
                 junction = root / "junction"
                 subprocess.run(["cmd", "/d", "/c", "mklink", "/J", str(junction), str(outside)],
