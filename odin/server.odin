@@ -1,5 +1,6 @@
 package eco
 
+import "base:runtime"
 import "core:c"
 import "core:crypto/ecdh"
 import "core:encoding/hex"
@@ -697,6 +698,10 @@ serve :: proc(endpoint: net.Endpoint, own: ^ecdh.Private_Key, clients: string,
     buffer: [MAX_PACKET+1]byte
     scratch: [KCP_MTU]byte
     for eco_stopping() == 0 {
+        // Handshakes read the trust store into the temporary arena; rewind it every turn so a
+        // long-running server stays flat. Nothing allocated in a turn outlives it, and what was
+        // allocated before the loop, such as the job directory, stays.
+        runtime.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
         for eco_read(children, raw_data(buffer[:]), c.int(len(buffer))) > 0 {}
         for _ in 0..<64 {
             n, from, read_err := net.recv_udp(udp, buffer[:])
