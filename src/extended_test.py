@@ -103,7 +103,7 @@ def test_run_output(env):
     print("long command arguments and complete process output passed", flush=True)
 
 
-def test_tunnels(env):
+def test_tunnels(env, expose):
     with socket.socket() as target:
         target.bind(("127.0.0.1", 0))
         target.listen()
@@ -121,6 +121,7 @@ def test_tunnels(env):
         worker = threading.Thread(target=tcp_reply, daemon=True)
         worker.start()
         local_port = port_for(socket.SOCK_STREAM)
+        expose("tcp", endpoint(target.getsockname()[1]))
         with background("forward", endpoint(local_port), endpoint(target.getsockname()[1]), env=env) as tunnel:
             assert b"forwarding" in tunnel.stderr.readline()
             with socket.create_connection(("127.0.0.1", local_port), timeout=5) as local:
@@ -143,6 +144,7 @@ def test_tunnels(env):
         worker = threading.Thread(target=udp_reply, daemon=True)
         worker.start()
         local_port = port_for()
+        expose("udp", endpoint(target.getsockname()[1]))
         with background("forward-udp", endpoint(local_port), endpoint(target.getsockname()[1]), env=env) as tunnel:
             assert b"forwarding" in tunnel.stderr.readline()
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as local:
@@ -154,7 +156,7 @@ def test_tunnels(env):
     print("TCP half-close and UDP tunnel passed", flush=True)
 
 
-def test_http_tunnel(env):
+def test_http_tunnel(env, expose):
     """Concurrent keep-alive request/response connections, as an HTTP JSON-RPC client makes."""
     body = os.urandom(300_000)
     with socket.socket() as target:
@@ -198,6 +200,7 @@ def test_http_tunnel(env):
                     assert echoed == query and read_exact(local, len(body)) == body
 
         local_port = port_for(socket.SOCK_STREAM)
+        expose("tcp", endpoint(target.getsockname()[1]))
         with background("forward", endpoint(local_port), endpoint(target.getsockname()[1]), env=env) as tunnel:
             assert b"forwarding" in tunnel.stderr.readline()
             for round_ in range(rounds):  # A second round reconnects after every relay closed.
@@ -508,8 +511,11 @@ def main():
             wait_ready(local, client)
             test_terminal(env)
             test_run_output(env)
-            test_tunnels(env)
-            test_http_tunnel(env)
+            # Tunnels open only to targets exposed to the peer, here by its label in CLIENTS.
+            def expose(protocol, target):
+                cli("expose", base / "clients", "test", protocol, target)
+            test_tunnels(env, expose)
+            test_http_tunnel(env, expose)
             test_faults(base, port, client_secret, server_key, env)
             test_stream_liveness(base, root, port, client_secret, server_key, env)
             test_capabilities(base, root, server_secret, server_key, client_secret, client_key, env)
