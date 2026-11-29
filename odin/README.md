@@ -40,12 +40,25 @@ mkdir -m 700 "$HOME/.eco-jobs"
 ECO_JOBS="$HOME/.eco-jobs" \
   bin/eco serve 192.0.2.10:8443 server.key clients /path/to/repo run
 
+# Server operator: open a one-use invitation and hand its secret to the client's owner
+bin/eco invite clients laptop
 # Client
 export ECO_ADDR=192.0.2.10:8443
 export ECO_KEY="$PWD/client.key"
-bin/eco pair "$ECO_ADDR" laptop
+ECO_INVITE=<the 64-character invitation> bin/eco pair "$ECO_ADDR" laptop
 bin/eco ping
 ```
+
+Pairing is closed until the operator opens an invitation. `eco invite CLIENTS LABEL [TTL_SECONDS]`
+stores a random secret in `CLIENTS.invites`, a private trust store next to `CLIENTS`, and prints it
+once; it lasts a day by default and at most seven, and at most 16 are open at a time. The client
+proves the invitation twice: the first message ends with an HMAC-BLAKE2s tag keyed by it, which the
+server checks before it keeps any state, and the handshake is `Noise_XXpsk3` with a PSK derived
+from it. A request without an open invitation gets no reply, so a scanner neither sees the server's
+static key nor raises a prompt. The server reads new invitations within a second, without a
+restart. An approval removes the invitation and a denial revokes it, so each opens one request, and
+`CLIENTS` records the operator's label, not the name the client sends. `eco trust list` and
+`eco trust revoke` work on `CLIENTS.invites` as on any trust store; the file holds secrets.
 
 Both screens show the same verification code, for example `0346-9283`. Pairing runs a
 `Noise_XX` handshake in which the client first commits to its static key and a fresh nonce, and
@@ -54,15 +67,16 @@ whose opening does not match before it shows a code. The code hashes both epheme
 static keys and both nonces, and nothing a sender can choose after seeing the other side's nonce,
 such as the names either side shows. A machine in the middle must fix its half of each code before
 it learns the nonce that completes it, so it matches the two screens with probability 10⁻⁸ per
-attempt. A running server always accepts requests and asks its operator: on
-Windows and macOS a dialog in the operator's session shows the client's name, address and code,
+attempt. A server with an open invitation asks its operator about each request that carries it: on
+Windows and macOS a dialog in the operator's session shows the invitation's label, the client's
+name, address and code,
 with No as the default; on Linux the server's terminal asks `y` or `n`. A request expires after
 five minutes. On approval the server adds the client to `CLIENTS` and the client stores the
 server key under its address in the `ECO_HOME/servers` trust store (`~/.eco` by default), which
 later commands use for that `ECO_ADDR`; `ECO_PEER` pins a key instead.
 
-Any machine that reaches the port can raise a request, so approve only one you expect and whose
-code matches. The server handles one request at a time and, after five denied or expired requests
+Whoever holds an invitation can raise a request, including someone who intercepted it on its way,
+so approve only one you expect and whose code matches. The server handles one request at a time and, after five denied or expired requests
 in a row, ignores new ones for ten minutes. A client that does not open its commitment counts as a
 denial. The code has 8 digits.
 
@@ -313,7 +327,8 @@ eco forward 127.0.0.1:7940 127.0.0.1:7940
 The Windows smoke suite runs on a native host. It exercises identity, IOCP IPC, binary I/O,
 ConPTY resize, reparse-point rejection, files over UDP and TCP, `--sh` scripts through Git Bash
 with hostile parameters, forwarding, reattaching to a
-detached job, and pairing through the approval dialog with denial, approval and revocation.
+detached job, and pairing through the approval dialog: closed without an invitation, then
+denial, which revokes the invitation, approval and revocation.
 
 ## Verify and measure
 

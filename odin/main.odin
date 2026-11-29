@@ -17,7 +17,9 @@ USAGE :: `usage: eco COMMAND
   keygen KEY                         create a 0600 X25519 key and print its public key
   serve UDP KEY CLIENTS ROOT [read|write|run|tunnel] [ISSUER_PUBLIC_KEY]
                                      CLIENTS is the trust store of client keys; approved pairings add to it
-  pair UDP [NAME]                    pair with a server using ECO_KEY; its operator approves
+  invite CLIENTS LABEL [TTL_SECONDS] open a one-use pairing invitation (default 1 day, at most 7)
+                                     and print its secret for ECO_INVITE; stored in CLIENTS.invites
+  pair UDP [NAME]                    pair with a server using ECO_KEY and ECO_INVITE; its operator approves
   expose CLIENTS PEER tcp|udp IP:PORT let PEER (key or CLIENTS label) tunnel to one target until
                                      next Monday 00:00 UTC or 72 hours unused; expose list CLIENTS |
                                      revoke CLIENTS PEER tcp|udp IP:PORT | renew CLIENTS [PEER]
@@ -521,6 +523,8 @@ main :: proc() {
         os.exit(trust_cli(args[1:]))
     case "expose":
         os.exit(expose_cli(args[1:]))
+    case "invite":
+        os.exit(invite_cli(args[1:]))
     case:
         os.exit(command_cli(args))
     }

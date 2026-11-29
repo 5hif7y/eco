@@ -252,8 +252,14 @@ def check_pairing(binary, base, run, root):
     clients = base / "pair-clients"
     env = {**os.environ, "ECO_HOME": str(home), "ECO_KEY": str(client_key),
            "ECO_ADDR": address, "ECO_SOCKET": r"\\.\pipe\eco-win-pair-" + uuid.uuid4().hex}
-    for name in ("ECO_PEER", "ECO_CAPABILITY", "ECO_BULK_TCP"):
+    for name in ("ECO_PEER", "ECO_CAPABILITY", "ECO_BULK_TCP", "ECO_INVITE"):
         env.pop(name, None)
+    invites = Path(str(clients) + ".invites")
+
+    def invite(label):
+        secret = run("invite", clients, label).stdout.decode().strip()
+        assert len(secret) == 64, secret
+        return secret
     server = subprocess.Popen([binary, "serve", address, server_key, clients, root, "read"],
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     lines = queue.Queue()
@@ -266,10 +272,11 @@ def check_pairing(binary, base, run, root):
             if text in line:
                 return line
 
-    def request(button):
-        client = subprocess.Popen([binary, "pair", address, "laptop"], env=env,
+    def request(button, secret):
+        client = subprocess.Popen([binary, "pair", address, "laptop"], env={**env, "ECO_INVITE": secret},
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        logged = server_line("pairing request from laptop")
+        # The server shows the operator's label for the invitation and, apart, the client's name.
+        logged = server_line("pairing request from tester (calls itself laptop)")
         code = client.stdout.readline().decode().split()[2]
         assert logged.rstrip().endswith(f"with code {code}"), (logged, code)
         # The dialog's title carries the server's code, so finding it proves both codes match.
@@ -284,13 +291,26 @@ def check_pairing(binary, base, run, root):
     try:
         server_line("listening")
         assert run("ping", env=env, checked=False).returncode != 0  # Unknown server.
-        status, _, error = request(IDNO)
+        # Pairing is closed without an invitation: no reply, and no request reaches the operator.
+        closed = run("pair", address, "laptop", env=env, checked=False)
+        assert closed.returncode != 0 and b"ECO_INVITE" in closed.stderr, closed.stderr
+        made_up = run("pair", address, "laptop", env={**env, "ECO_INVITE": "ab" * 32}, checked=False)
+        assert made_up.returncode != 0 and b"no pairing reply" in made_up.stderr, made_up.stderr
+        assert lines.empty(), "a request without an invitation reached the server"
+        denied = invite("tester")
+        status, _, error = request(IDNO, denied)
         assert status != 0 and b"denied" in error, error
         assert not clients.exists()
-        status, output, error = request(IDYES)
+        # A denial revokes the invitation, so it cannot raise a second request.
+        assert run("trust", "list", invites).stdout.decode().split("\t")[4].strip() == "revoked"
+        reused = run("pair", address, "laptop", env={**env, "ECO_INVITE": denied}, checked=False)
+        assert reused.returncode != 0 and b"no pairing reply" in reused.stderr, reused.stderr
+        status, output, error = request(IDYES, invite("tester"))
         assert status == 0, error
         assert server_public.encode() in output, output
-        assert run("trust", "list", clients).stdout.decode().split("\t")[:2] == [client_public, "laptop"]
+        assert run("trust", "list", clients).stdout.decode().split("\t")[:2] == [client_public, "tester"]
+        # The new invitation dropped the revoked one, and the approval removed the new one.
+        assert run("trust", "list", invites).stdout == b"", run("trust", "list", invites).stdout
         assert run("trust", "list", home / "servers").stdout.decode().split("\t")[:2] == [server_public, address]
         assert run("ping", env=env).stdout.startswith(b"pong")
         assert run("stat", ".", env=env).stdout.startswith(b"directory")
