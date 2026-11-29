@@ -33,8 +33,11 @@ dependency kcp https://github.com/skywind3000/kcp.git b1a7a2101dcbb96017681a500d
 
 if [ "${1:-}" = deps ]; then exit 0; fi
 
-"${CC:-cc}" -O3 -c .eco-deps/kcp/ikcp.c -o .eco-deps/ikcp.o
-"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -Wno-deprecated-declarations -O2 -c odin/platform.c -o .eco-deps/platform.o
+# Odin links a position-independent executable; distributions whose compiler does not default to
+# PIE, such as RHEL and Rocky, otherwise fail to link the static platform library.
+pie=-fPIE
+"${CC:-cc}" $pie -O3 -c .eco-deps/kcp/ikcp.c -o .eco-deps/ikcp.o
+"${CC:-cc}" $pie -std=c11 -Wall -Wextra -Werror -Wno-deprecated-declarations -O2 -c odin/platform.c -o .eco-deps/platform.o
 linux_flags=
 link_flags=
 if [ "$(uname -s)" = Linux ]; then
@@ -44,7 +47,7 @@ if [ "$(uname -s)" = Linux ]; then
         link_flags="-extra-linker-flags:-lutil -luring"
     fi
 fi
-"${CC:-cc}" -std=c11 -Wall -Wextra -Werror -O2 $linux_flags -c odin/platform_linux.c -o .eco-deps/platform_linux.o
+"${CC:-cc}" $pie -std=c11 -Wall -Wextra -Werror -O2 $linux_flags -c odin/platform_linux.c -o .eco-deps/platform_linux.o
 rm -f .eco-deps/libeco_platform.a
 ar rcs .eco-deps/libeco_platform.a .eco-deps/ikcp.o .eco-deps/platform.o .eco-deps/platform_linux.o
 
