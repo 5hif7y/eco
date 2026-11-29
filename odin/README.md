@@ -242,8 +242,27 @@ export ECO_CAPABILITY=SIGNED_GRANT_FROM_PREVIOUS_COMMAND
 
 A grant binds the server and client identities, expiry, operations and directory. The letters are
 `r` for file reads and metadata, `w` for writes, `x` for processes and jobs, and `t` for forwarding.
-The server mode and grant both apply. Forwarding grants use the full-root scope `.`, and targets
-are reachable wherever the daemon account can connect.
+The server mode and grant both apply. Forwarding grants use the full-root scope `.`, and name no
+target: see [exposed targets](#exposed-targets).
+
+## Exposed targets
+
+A tunnel opens only to a target the operator exposed to that peer, for that protocol; anything
+else fails with `tunnel target not exposed to this peer` before the server connects. `PEER` is the
+client's key or its label in `CLIENTS`.
+
+```sh
+eco expose clients laptop tcp 127.0.0.1:9418   # git daemon, for laptop only
+eco expose list clients
+eco expose revoke clients laptop tcp 127.0.0.1:9418
+eco expose renew clients [laptop]
+```
+
+Targets compare as parsed numeric addresses. A permission closes at the first of: the next Monday
+00:00 UTC, which `renew` and exposing again move forward; 72 hours without a tunnel opened through
+it; revocation, which applies to the next tunnel; and a new key for the peer, which matches no
+entry. The operator writes `CLIENTS.targets`; the server records use in `CLIENTS.targets-used` and
+never rewrites the permissions, so a use cannot undo a revocation written at the same moment.
 
 On Linux with Landlock ABI 3 or newer, an `x` grant can target a subdirectory. Run, PTY and
 detached jobs inherit that directory boundary. They can read system tool directories, write
@@ -326,9 +345,9 @@ eco forward 127.0.0.1:7940 127.0.0.1:7940
 
 The Windows smoke suite runs on a native host. It exercises identity, IOCP IPC, binary I/O,
 ConPTY resize, reparse-point rejection, files over UDP and TCP, `--sh` scripts through Git Bash
-with hostile parameters, forwarding, reattaching to a
-detached job, and pairing through the approval dialog: closed without an invitation, then
-denial, which revokes the invitation, approval and revocation.
+with hostile parameters, forwarding refused before a target is exposed and after its
+revocation, reattaching to a detached job, and pairing through the approval dialog: closed
+without an invitation, then denial, which revokes the invitation, approval and revocation.
 
 ## Verify and measure
 
