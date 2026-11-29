@@ -348,6 +348,10 @@ def main():
                 assert run("stat", "payload-é", env=env).stdout.startswith(b"file\t256000\t")
                 assert run("get", "payload-é", copied, env=env).returncode == 0
                 assert copied.read_bytes() == data
+                # write reads stdin until the pipe closes, which Windows reports as a broken pipe.
+                for size in (0, 1, len(data)):
+                    run("write", "piped-é", env=env, data=data[:size])
+                    assert run("read", "piped-é", env=env).stdout == data[:size]
                 run("put", source, "payload-é", env=bulk)  # Exercise atomic replacement.
                 run("get", "payload-é", copied, env=bulk)
                 assert copied.read_bytes() == data
