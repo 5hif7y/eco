@@ -4,12 +4,12 @@ set -eu
 if [ "$#" -ne 1 ]; then printf 'usage: %s /absolute/path/to/llvm-mingw/bin\n' "$0" >&2; exit 2; fi
 toolchain=$(cd "$1" && pwd)
 cd "$(dirname "$0")/.."
-./odin/build.sh deps
+./src/build.sh deps
 target=.eco-deps/windows_amd64
 mkdir -p "$target" bin
 compiler="$toolchain/x86_64-w64-mingw32-clang"
-for source in odin/platform_windows_io.c odin/platform_windows_fs.c \
-              odin/platform_windows_process.c .eco-deps/kcp/ikcp.c; do
+for source in src/platform_windows_io.c src/platform_windows_fs.c \
+              src/platform_windows_process.c .eco-deps/kcp/ikcp.c; do
     "$compiler" -O2 -Wall -Wextra -Werror -Wno-unused-parameter -c "$source" \
         -o "$target/$(basename "$source" .c).obj"
 done

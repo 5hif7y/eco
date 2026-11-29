@@ -9,12 +9,12 @@ for macOS arm64, Linux arm64, and Windows x64.
 
 ## Get started
 
-On macOS or Linux, run `./odin/build.sh` to build `bin/eco`. On Windows, use the
-[Windows build instructions](odin/README.md#build-and-run-on-windows). ECO on Windows requires
+On macOS or Linux, run `./src/build.sh` to build `bin/eco`. On Windows, use the
+[Windows build instructions](src/README.md#build-and-run-on-windows). ECO on Windows requires
 [Git for Windows](https://git-scm.com/download/win): its Git Bash is the POSIX shell of `--sh`
 scripts, so scripts and agent recipes use one shell language on macOS, Linux and Windows.
 
-Follow the [pairing instructions](odin/README.md#build-and-pair) to authorize a client. Choose `run`
+Follow the [pairing instructions](src/README.md#build-and-pair) to authorize a client. Choose `run`
 when starting the server if the client should be able to run tools on that machine. Remote processes
 run with the server account's privileges unless a scoped execution grant applies.
 
@@ -35,8 +35,8 @@ directly. This example uses a client built on macOS or Linux and a remote checko
 shell script on the server: `/bin/sh` on macOS and Linux, Git Bash on Windows. `forward` reaches a
 service that listens only on the remote loopback, such as an editor's local API.
 
-With a [job store](odin/README.md#build-and-pair) configured on the server, use `start` and `attach`
-for long-running commands. See the [Eco guide](odin/README.md) for CLI options, access modes, and
-[adapters for third-party agents and tools](odin/README.md#adapters-for-agents-and-tools).
+With a [job store](src/README.md#build-and-pair) configured on the server, use `start` and `attach`
+for long-running commands. See the [Eco guide](src/README.md) for CLI options, access modes, and
+[adapters for third-party agents and tools](src/README.md#adapters-for-agents-and-tools).
 
-For screenshots, input, or live JPEG preview, see [desktop control](odin/README.md#desktop-control).
+For screenshots, input, or live JPEG preview, see [desktop control](src/README.md#desktop-control).

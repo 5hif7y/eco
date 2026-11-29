@@ -25,7 +25,7 @@ poll path and can use io_uring for larger sets when the kernel permits it. Set
 The Odin daemon uses Noise, binary framing and pinned keys.
 
 ```sh
-./odin/build.sh
+./src/build.sh
 bin/eco keygen server.key  # run on the server machine
 bin/eco keygen client.key  # run on the client machine
 ```
@@ -169,7 +169,7 @@ The desktop host needs macOS 14 or later. Run the helper and the ECO server as t
 user. After building ECO, build and start the helper from that user's graphical session.
 
 ```sh
-./odin/build.sh desktop
+./src/build.sh desktop
 mkdir -p -m 700 "$HOME/.eco-desktop"
 bin/eco-desktop --request-permissions
 bin/eco-desktop "$HOME/.eco-desktop/helper.sock"
@@ -274,14 +274,14 @@ Run the native build from an x64 Visual Studio developer shell with Odin, Git an
 Windows SDK.
 
 ```powershell
-.\odin\build-windows.ps1
-py -3 .\odin\windows_smoke.py
+.\src\build-windows.ps1
+py -3 .\src\windows_smoke.py
 ```
 
 Cross-compile on macOS or Linux with a matching LLVM-MinGW UCRT toolchain.
 
 ```sh
-./odin/build-windows-cross.sh /absolute/path/to/llvm-mingw/bin
+./src/build-windows-cross.sh /absolute/path/to/llvm-mingw/bin
 ```
 
 Both builds produce `bin/eco.exe`. The cross build refuses an Odin whose Windows entry point is
@@ -318,13 +318,13 @@ detached job, and pairing through the approval dialog with denial, approval and 
 ## Verify and measure
 
 ```sh
-./odin/build.sh
-./odin/build.sh test
-python3 -B odin/smoke.py
-python3 -B odin/extended_test.py
-python3 -B odin/desktop_test.py
-python3 -B odin/bench.py --bulk-mib 8
-python3 -B odin/compare.py
+./src/build.sh
+./src/build.sh test
+python3 -B src/smoke.py
+python3 -B src/extended_test.py
+python3 -B src/desktop_test.py
+python3 -B src/bench.py --bulk-mib 8
+python3 -B src/compare.py
 ```
 
 The loopback tests cover binary files, verified atomic replacement, concurrent streams, terminal
