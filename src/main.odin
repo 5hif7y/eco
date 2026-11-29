@@ -18,6 +18,9 @@ USAGE :: `usage: eco COMMAND
   serve UDP KEY CLIENTS ROOT [read|write|run|tunnel] [ISSUER_PUBLIC_KEY]
                                      CLIENTS is the trust store of client keys; approved pairings add to it
   pair UDP [NAME]                    pair with a server using ECO_KEY; its operator approves
+  expose CLIENTS PEER tcp|udp IP:PORT let PEER (key or CLIENTS label) tunnel to one target until
+                                     next Monday 00:00 UTC or 72 hours unused; expose list CLIENTS |
+                                     revoke CLIENTS PEER tcp|udp IP:PORT | renew CLIENTS [PEER]
   trust add STORE PUBLIC_KEY [LABEL [TTL_SECONDS]] | revoke STORE PUBLIC_KEY | list STORE
   issuer-keygen KEY
   grant ISSUER_KEY SERVER_KEY CLIENT_KEY RWXT TTL_SECONDS PATH
@@ -516,6 +519,8 @@ main :: proc() {
         os.exit(pair_client(args[1], args[2] if len(args) == 3 else machine_name()))
     case "trust":
         os.exit(trust_cli(args[1:]))
+    case "expose":
+        os.exit(expose_cli(args[1:]))
     case:
         os.exit(command_cli(args))
     }
