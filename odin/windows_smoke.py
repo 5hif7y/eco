@@ -145,9 +145,12 @@ def tunnel_refused(kind, local, payload):
                     probe.recvfrom(1024)
                     return False
                 probe.connect(address)
-                probe.sendall(payload)
-                probe.shutdown(socket.SHUT_WR)
-                return b"".join(iter(lambda: probe.recv(1024), b"")) == b""
+                try:
+                    probe.sendall(payload)
+                    probe.shutdown(socket.SHUT_WR)
+                    return b"".join(iter(lambda: probe.recv(1024), b"")) == b""
+                except (ConnectionAbortedError, ConnectionResetError):
+                    return True  # The relay drops the connection the server refused.
             except TimeoutError:
                 return True
             except (ConnectionRefusedError, ConnectionResetError):
