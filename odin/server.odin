@@ -313,6 +313,12 @@ open_operation :: proc(server: ^Server, stream: ^Stream, call: ^Server_Call, bod
             fail_call(stream, call, "forwarding is disabled")
             return
         }
+        // The right to tunnel names no target; the operator exposes each one to each peer.
+        protocol := Target_Protocol.Tcp if call.op == .Tcp else .Udp
+        if !targets_permit(server.clients, stream.link.client_key[:], protocol, string(body)) {
+            fail_call(stream, call, "tunnel target not exposed to this peer")
+            return
+        }
         open_tunnel(stream, call, body)
         return
     }
